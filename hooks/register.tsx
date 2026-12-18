@@ -250,53 +250,43 @@ function sceneSource(name: string): string | undefined {
 }
 
 // ── Theme sounds (used when Direct sound is off) ─────────────────────────
-// Dark and buzzy to match sounds/*.wav: detuned squares and saws through a
-// low-pass, with crackle for static. The WAVs carry the glitches and bit-crush,
-// which theme cues can't do.
+// Stand-ins for sounds/*.wav, which carry the full versions: theme cues have
+// no noise filter sweeps or stutters.
+
+// Claude needs you: a hull-breach klaxon, three rising whoops over a rumble.
 const ASK_CUE = {
-  reverb: 0.15,
-  layers: [
-    {
-      wave: 'square',
-      notes: [220, 220, 0, 'A4'],
-      step: 0.13,
-      gain: 0.22,
-      attack: 0.003,
-      release: 0.15,
-      glide: -1,
-      tremolo: { hz: 13, depth: 0.6 },
-      filter: { type: 'lowpass', hz: 2200 },
-    },
-    { wave: 'saw', notes: [110, 110], step: 0.13, gain: 0.14, attack: 0.003, release: 0.15, filter: { type: 'lowpass', hz: 1400 } },
-    { wave: 'crackle', gain: 0.12, attack: 0.002, release: 0.4 },
-  ],
-} as const
-
-// You sent a message: a crushed double-blip with a burst of static.
-// Gains under ~0.1 were too quiet to hear over normal room sound.
-const SEND_CUE = {
-  layers: [
-    {
-      wave: 'square',
-      notes: [330, 494],
-      step: 0.055,
-      gain: 0.22,
-      attack: 0.003,
-      release: 0.07,
-      tremolo: { hz: 9, depth: 0.5 },
-      filter: { type: 'lowpass', hz: 2600 },
-    },
-    { wave: 'white', gain: 0.08, attack: 0.002, release: 0.04, filter: { type: 'bandpass', hz: 2500 } },
-  ],
-} as const
-
-// Claude finished replying: a falling dark sweep and a low thump.
-const DONE_CUE = {
   reverb: 0.2,
   layers: [
-    { wave: 'saw', notes: [880], gain: 0.2, attack: 0.003, release: 0.25, glide: -24, filter: { type: 'lowpass', hz: 1900 } },
-    { wave: 'sine', notes: [0, 98], step: 0.2, gain: 0.3, attack: 0.004, release: 0.25, glide: -3 },
-    { wave: 'crackle', gain: 0.08, attack: 0.002, release: 0.3 },
+    {
+      wave: 'saw',
+      notes: ['E4', 'E4', 'E4'],
+      step: 0.5,
+      gain: 0.22,
+      attack: 0.02,
+      release: 0.4,
+      glide: 16,
+      filter: { type: 'lowpass', hz: 2800 },
+    },
+    { wave: 'square', notes: ['E3', 'E3', 'E3'], step: 0.5, gain: 0.12, attack: 0.02, release: 0.4, glide: 16, filter: { type: 'lowpass', hz: 1400 } },
+    { wave: 'white', gain: 0.1, attack: 0.05, release: 1.4, filter: { type: 'lowpass', hz: 260 } },
+  ],
+} as const
+
+// You sent a message: a soft hiss of static over a faint buzz.
+const SEND_CUE = {
+  layers: [
+    { wave: 'white', gain: 0.07, attack: 0.004, release: 0.12, filter: { type: 'bandpass', hz: 2400 } },
+    { wave: 'crackle', gain: 0.05, attack: 0.002, release: 0.1 },
+    { wave: 'saw', notes: [120], gain: 0.04, attack: 0.004, release: 0.1, filter: { type: 'lowpass', hz: 500 } },
+  ],
+} as const
+
+// Claude finished replying: static that settles and darkens.
+const DONE_CUE = {
+  layers: [
+    { wave: 'white', gain: 0.06, attack: 0.01, release: 0.3, filter: { type: 'lowpass', hz: 1500 } },
+    { wave: 'crackle', gain: 0.05, attack: 0.002, release: 0.25 },
+    { wave: 'saw', notes: [100], gain: 0.04, attack: 0.01, release: 0.3, glide: -2, filter: { type: 'lowpass', hz: 450 } },
   ],
 } as const
 

@@ -7,7 +7,7 @@ A cyberpunk "netrunner" theme for the Claude desktop app's Code tab. The screen 
 - **Animated circuit backdrop** with data pulses, a rotating ring and a HUD frame, kept clear in the middle where the text sits.
 - **Context colors:** teal below 200k tokens, amber from 200k, red from 380k. Both thresholds can be changed.
 - **Message styles:** your messages in teal, Claude's replies in red, each with a soft neon glow around the box, and scanlines.
-- **Sounds:** buzzy, glitchy cues as if heard through a staticky interface: a crushed blip when you send, a falling sweep when Claude finishes, an ICE-breach alarm when Claude needs you, and a ship's core powering down when the session compacts. On Windows they play through Windows' own sound player.
+- **Sounds:** a soft hiss of computer static when you send and when Claude finishes, a hull-breach klaxon when Claude needs you, and a ship's core powering down when the session compacts. On Windows they play through Windows' own sound player.
 - **Control pane:** a context meter, buttons to force a color, threshold steppers, on/off switches for every effect, and sound test buttons. Your settings are saved for new sessions.
 
 ## Install

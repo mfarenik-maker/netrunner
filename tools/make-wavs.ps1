@@ -1,7 +1,9 @@
-param([string]$OutDir, [double]$Lead = 0.2)
+param([string]$OutDir, [double]$Lead = 0.2, [string[]]$Only = @())
 # Renders the netrunner cues into 16-bit mono PCM WAV files: buzzy, glitchy,
 # dark, as if heard through a staticky interface. Original sounds, made from
 # oscillators and noise. Reports each file's peak so a silent file is caught.
+# -Only send,done picks clips; each clip has its own random seed, so building
+# one never changes another.
 $rate = 22050
 $rng = New-Object System.Random 2077
 
@@ -90,45 +92,69 @@ function Save-Wav($buf, [string]$path, [double]$volume) {
   [IO.File]::WriteAllBytes($path, $ms.ToArray())
 }
 
+# Filtered static: noise through a band (high-pass $hpHz, low-pass sliding
+# from $lp0 to $lp1 Hz), chopped into crackle by $density (0..1), with a soft
+# attack and a decay. The "computer static" texture.
+function Add-Noise($buf, [double]$at, [double]$dur, [double]$gain, [double]$hpHz, [double]$lp0, [double]$lp1, [double]$density = 1.0, [double]$attack = 0.004) {
+  $start = [int][math]::Floor(($at + $Lead) * $rate); $len = [int][math]::Floor($dur * $rate)
+  $ah = [math]::Exp(-2.0 * [math]::PI * $hpHz / $rate)
+  $low = 0.0; $prevX = 0.0; $hp = 0.0; $on = $true
+  for ($i = 0; $i -lt $len -and ($start + $i) -lt $buf.Length; $i++) {
+    if ($i % 48 -eq 0) { $on = $rng.NextDouble() -lt $density }
+    $x = if ($on) { $rng.NextDouble() * 2.0 - 1.0 } else { 0.0 }
+    $hp = $ah * ($hp + $x - $prevX); $prevX = $x
+    $p = [double]$i / $len
+    $lpHz = $lp0 * [math]::Pow($lp1 / $lp0, $p)
+    $low += (1.0 - [math]::Exp(-2.0 * [math]::PI * $lpHz / $rate)) * ($hp - $low)
+    $env = [math]::Min(1.0, $i / ($attack * $rate)) * [math]::Exp(-3.5 * $p)
+    $buf[$start + $i] += $low * $env * $gain
+  }
+}
+
 function New-Buffer([double]$seconds) { , (New-Object double[] ([int][math]::Ceiling(($seconds + $Lead) * $rate))) }
 
 New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
+function Wanted([string]$name) { $Only.Count -eq 0 -or $Only -contains $name }
 
-# ── send: a short crushed double-blip with a burst of static ───────────────
-$b = New-Buffer 0.22
-Add-Static $b 0 0.03 0.5
-Add-Tone $b 'square' 330 370 0.0 0.06 0.55 7
-Add-Tone $b 'square' 494 523 0.055 0.08 0.55 9
-Add-Stutter $b 0.055 0.012 2
-Add-Static $b 0.06 0.12 0.12 0.35
-Set-Grit $b 2.5 2600 6 3
-Save-Wav $b (Join-Path $OutDir 'send.wav') 0.55
-
-# ── done: "connection established": a falling dark sweep, static, low thump ─
-$b = New-Buffer 0.5
-Add-Tone $b 'saw' 880 196 0.0 0.26 0.5 5
-Add-Static $b 0.0 0.3 0.18 0.5
-Add-Tone $b 'square' 147 147 0.2 0.06 0.4 3
-Add-Tone $b 'sine' 98 82 0.2 0.25 0.6
-Add-Stutter $b 0.09 0.015 2
-Set-Grit $b 3.0 1900 6 3
-Save-Wav $b (Join-Path $OutDir 'done.wav') 0.6
-
-# ── ask: an ICE-breach alarm: two buzzy pulses, crackle, a glitch between ──
-$b = New-Buffer 0.75
-foreach ($t in 0.0, 0.26) {
-  Add-Tone $b 'square' 220 208 $t 0.17 0.6 13
-  Add-Tone $b 'saw' 110 104 $t 0.17 0.35 2
-  Add-Static $b $t 0.17 0.2 0.6
+# ── send: a soft hiss of static over a faint electrical buzz (~0.15 s) ──────
+if (Wanted 'send') {
+  $rng = New-Object System.Random 2077
+  $b = New-Buffer 0.18
+  Add-Noise $b 0.0 0.15 1.4 900 5200 2600 0.8
+  Add-Tone $b 'saw' 120 120 0.0 0.13 0.18 0.8
+  Set-Grit $b 1.4 5000 14 1
+  Save-Wav $b (Join-Path $OutDir 'send.wav') 0.3
 }
-Add-Stutter $b 0.12 0.018 3
-Add-Tone $b 'square' 440 220 0.52 0.16 0.35 11
-Set-Grit $b 4.0 2200 5 4
-Save-Wav $b (Join-Path $OutDir 'ask.wav') 0.6
+
+# ── done: static that settles down: the hiss darkens and the buzz fades ─────
+if (Wanted 'done') {
+  $rng = New-Object System.Random 2078
+  $b = New-Buffer 0.4
+  Add-Noise $b 0.0 0.36 1.3 500 4800 700 0.65 0.01
+  Add-Tone $b 'saw' 100 90 0.0 0.34 0.2 0.6
+  Set-Grit $b 1.4 4200 14 1
+  Save-Wav $b (Join-Path $OutDir 'done.wav') 0.3
+}
+
+# ── ask: a hull-breach klaxon: three rising whoops over a low rumble ────────
+if (Wanted 'ask') {
+  $rng = New-Object System.Random 2079
+  $b = New-Buffer 1.55
+  foreach ($t in 0.0, 0.5, 1.0) {
+    Add-Tone $b 'saw' 330 820 $t 0.42 0.55 4                # the whoop
+    Add-Tone $b 'square' 165 410 $t 0.42 0.3 2.5            # an octave below, for weight
+  }
+  Add-Noise $b 0.0 1.5 0.9 30 260 160 1.0 0.05             # pressure rumble
+  Add-Noise $b 0.0 1.5 0.25 1500 4000 3000 0.3             # crackle on the line
+  Set-Grit $b 3.0 2800 10 1
+  Save-Wav $b (Join-Path $OutDir 'ask.wav') 0.6
+}
 
 # ── compact: a large ship's core shutting down (~2.8 s) ───────────────────
 # Relay clunk, then the turbine whine and the core's drone both spin down,
 # power sputters (stutters and crackle), and a last heavy thump into silence.
+if (Wanted 'compact') {
+$rng = New-Object System.Random 2080
 $b = New-Buffer 2.9
 Add-Tone $b 'square' 70 55 0.0 0.09 0.7 1                 # relay clunk
 Add-Static $b 0.0 0.06 0.45
@@ -142,6 +168,7 @@ Add-Tone $b 'sine' 62 30 2.35 0.5 0.9                     # final thump
 Add-Static $b 2.35 0.12 0.25
 Set-Grit $b 3.5 900 7 2
 Save-Wav $b (Join-Path $OutDir 'compact.wav') 0.75
+}
 
 # Report each file's peak: a peak near 0 means the file is silent.
 foreach ($file in Get-ChildItem $OutDir -Filter *.wav) {
