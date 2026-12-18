@@ -1,0 +1,6 @@
+{
+  "name": "netrunner",
+  "owner": { "name": "mfarenik-maker" },
+  "description": "A cyberpunk netrunner theme for the Claude desktop app's Code tab.",
+  "plugins": [{ "name": "netrunner", "source": "./" }]
+}
