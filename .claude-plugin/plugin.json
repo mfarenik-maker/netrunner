@@ -1,6 +1,6 @@
 {
   "name": "netrunner",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Cyberpunk netrunner theme: circuit-trace backdrop that shifts teal, amber, red as the context window fills, teal/red neon message text, scanlines, short sound cues, and a control pane (/netrun).",
   "author": { "name": "mfarenik-maker" },
   "license": "MIT",

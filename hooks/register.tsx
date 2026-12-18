@@ -20,6 +20,7 @@ const DEFAULTS: NetSettings = {
   motion: true,
   alertSound: true,
   chatSounds: true,
+  compactSound: true,
   directSound: true,
   band: true,
   amberAt: 200_000,
@@ -28,7 +29,7 @@ const DEFAULTS: NetSettings = {
 }
 
 // Session values the pane draws from. Change the shape tag when a field changes.
-const settingsAtom = atom({ plugin: 'netrunner', key: 'settings' } as const, DEFAULTS, { shape: 'settings-2' })
+const settingsAtom = atom({ plugin: 'netrunner', key: 'settings' } as const, DEFAULTS, { shape: 'settings-3' })
 const meterAtom = atom({ plugin: 'netrunner', key: 'meter' } as const, { tokens: null, tier: 'teal' } as NetMeter, {
   shape: 'meter-1',
 })
@@ -248,59 +249,79 @@ function sceneSource(name: string): string | undefined {
   return svg
 }
 
-// ── Sounds: short and light ──────────────────────────────────────────────
+// ── Theme sounds (used when Direct sound is off) ─────────────────────────
+// Dark and buzzy to match sounds/*.wav: detuned squares and saws through a
+// low-pass, with crackle for static. The WAVs carry the glitches and bit-crush,
+// which theme cues can't do.
 const ASK_CUE = {
-  reverb: 0.25,
+  reverb: 0.15,
   layers: [
     {
       wave: 'square',
-      notes: ['E5', 'B5', 'E6'],
-      step: 0.07,
-      gain: 0.14,
+      notes: [220, 220, 0, 'A4'],
+      step: 0.13,
+      gain: 0.22,
+      attack: 0.003,
+      release: 0.15,
+      glide: -1,
+      tremolo: { hz: 13, depth: 0.6 },
+      filter: { type: 'lowpass', hz: 2200 },
+    },
+    { wave: 'saw', notes: [110, 110], step: 0.13, gain: 0.14, attack: 0.003, release: 0.15, filter: { type: 'lowpass', hz: 1400 } },
+    { wave: 'crackle', gain: 0.12, attack: 0.002, release: 0.4 },
+  ],
+} as const
+
+// You sent a message: a crushed double-blip with a burst of static.
+// Gains under ~0.1 were too quiet to hear over normal room sound.
+const SEND_CUE = {
+  layers: [
+    {
+      wave: 'square',
+      notes: [330, 494],
+      step: 0.055,
+      gain: 0.22,
       attack: 0.003,
       release: 0.07,
+      tremolo: { hz: 9, depth: 0.5 },
       filter: { type: 'lowpass', hz: 2600 },
     },
-    { wave: 'bell', notes: [0, 0, 0, 'B6'], step: 0.07, gain: 0.22, release: 0.9 },
-    { wave: 'white', gain: 0.05, attack: 0.002, release: 0.05, filter: { type: 'bandpass', hz: 3000 } },
+    { wave: 'white', gain: 0.08, attack: 0.002, release: 0.04, filter: { type: 'bandpass', hz: 2500 } },
   ],
 } as const
 
-// You sent a message: a quick two-note upward blip.
-// Gains were 0.07–0.08 at first: too quiet to hear over normal room sound.
-const SEND_CUE = {
-  reverb: 0.1,
-  layers: [
-    { wave: 'triangle', notes: ['E6', 'A6'], step: 0.045, gain: 0.3, attack: 0.003, release: 0.1, glide: 1 },
-    { wave: 'sine', notes: ['A5'], gain: 0.18, attack: 0.003, release: 0.12 },
-  ],
-} as const
-
-// Claude finished replying: two soft falling notes.
+// Claude finished replying: a falling dark sweep and a low thump.
 const DONE_CUE = {
   reverb: 0.2,
   layers: [
-    {
-      wave: 'triangle',
-      notes: ['E6', 'B5'],
-      step: 0.07,
-      gain: 0.3,
-      attack: 0.003,
-      release: 0.16,
-      filter: { type: 'lowpass', hz: 3200 },
-    },
-    { wave: 'sine', notes: [0, 'B4'], step: 0.07, gain: 0.15, release: 0.3 },
+    { wave: 'saw', notes: [880], gain: 0.2, attack: 0.003, release: 0.25, glide: -24, filter: { type: 'lowpass', hz: 1900 } },
+    { wave: 'sine', notes: [0, 98], step: 0.2, gain: 0.3, attack: 0.004, release: 0.25, glide: -3 },
+    { wave: 'crackle', gain: 0.08, attack: 0.002, release: 0.3 },
+  ],
+} as const
+
+// The session compacted: a ship's core powering down. The WAV is the full
+// version (~2.8 s); this is the theme's shorter stand-in.
+const COMPACT_CUE = {
+  reverb: 0.35,
+  layers: [
+    { wave: 'square', notes: [70], gain: 0.3, attack: 0.002, release: 0.08, filter: { type: 'lowpass', hz: 600 } },
+    { wave: 'saw', notes: [1400], gain: 0.12, attack: 0.01, release: 1.6, glide: -24, filter: { type: 'lowpass', hz: 1200 } },
+    { wave: 'saw', notes: [110], gain: 0.3, attack: 0.01, release: 1.8, glide: -24, filter: { type: 'lowpass', hz: 700 } },
+    { wave: 'crackle', gain: 0.08, attack: 0.002, release: 1.2 },
   ],
 } as const
 
 function soundFor(s: NetSettings): ThemeSound | undefined {
-  // With direct sound on, the mod plays send/reply itself: leave them out here so they don't double.
+  // With direct sound on, the mod plays send/reply/compact itself: leave them out here so they don't double.
   const chat = s.chatSounds && !s.directSound
-  if (!s.alertSound && !chat) return undefined
+  const compact = s.compactSound && !s.directSound
+  if (!s.alertSound && !chat && !compact) return undefined
   return {
     cues: {
       ...(s.alertSound ? { ask: ASK_CUE } : {}),
       ...(chat ? { send: SEND_CUE, done: DONE_CUE } : {}),
+      ...(compact ? { compact: COMPACT_CUE } : {}),
     },
   }
 }
@@ -309,7 +330,7 @@ function soundFor(s: NetSettings): ThemeSound | undefined {
 // The theme's own sounds and $.audio.play are silent in the Windows desktop
 // app here, so the mod ships WAV files (sounds/) and, on Windows, plays them
 // through Windows' own player in a short-lived PowerShell process.
-type ClipName = 'send' | 'done' | 'ask'
+type ClipName = 'send' | 'done' | 'ask' | 'compact'
 
 const isWindowsPath = (path: string) => /^[A-Za-z]:[\\/]/.test(path)
 
@@ -430,7 +451,7 @@ const tierFor = (tokens: number | undefined, s: NetSettings): Tier =>
   s.forced ?? (tokens === undefined ? 'teal' : tokens >= s.redAt ? 'red' : tokens >= s.amberAt ? 'amber' : 'teal')
 
 async function apply($: EngineInterface, tier: Tier): Promise<void> {
-  const key = `${tier}|${S.glow}|${S.textColors}|${S.scanlines}|${S.motion}|${S.alertSound}|${S.chatSounds}|${S.directSound}`
+  const key = `${tier}|${S.glow}|${S.textColors}|${S.scanlines}|${S.motion}|${S.alertSound}|${S.chatSounds}|${S.compactSound}|${S.directSound}`
   if (key === lastKey) return
   lastKey = key
   const k = INK[tier]
@@ -456,9 +477,24 @@ async function apply($: EngineInterface, tier: Tier): Promise<void> {
   }
 }
 
+// Play the shutdown once per compaction, whichever path notices it first.
+let lastCompactSound = 0
+function compactSound($: EngineInterface): void {
+  if (!S.compactSound || !S.directSound) return
+  const now = Date.now()
+  if (now - lastCompactSound < 30_000) return
+  lastCompactSound = now
+  void playClip($, 'compact')
+}
+
 async function refresh($: EngineInterface): Promise<void> {
   try {
     const { context } = await $.session.usage()
+    // Fallback: another plugin can keep the session.compact hook from running,
+    // so a big drop in context (over 100k down to under half) counts as one.
+    if (context.tokens !== undefined && lastTokens !== undefined && lastTokens > 100_000 && context.tokens < lastTokens / 2) {
+      compactSound($)
+    }
     if (context.tokens !== undefined) lastTokens = context.tokens
   } catch (error) {
     $.ui.log(`netrunner: usage unavailable: ${String(error)}`)
@@ -524,7 +560,16 @@ async function openPane($: EngineInterface): Promise<string> {
   }
 }
 
-type ToggleKey = 'glow' | 'textColors' | 'scanlines' | 'motion' | 'alertSound' | 'chatSounds' | 'directSound' | 'band'
+type ToggleKey =
+  | 'glow'
+  | 'textColors'
+  | 'scanlines'
+  | 'motion'
+  | 'alertSound'
+  | 'chatSounds'
+  | 'compactSound'
+  | 'directSound'
+  | 'band'
 const TOGGLES: readonly { key: ToggleKey; label: string }[] = [
   { key: 'glow', label: 'Neon glow' },
   { key: 'textColors', label: 'Teal / red text' },
@@ -533,6 +578,7 @@ const TOGGLES: readonly { key: ToggleKey; label: string }[] = [
   { key: 'band', label: 'Status row above the message box' },
   { key: 'alertSound', label: 'Alert sound (prompts, questions)' },
   { key: 'chatSounds', label: 'Send / reply sounds' },
+  { key: 'compactSound', label: 'Core-shutdown sound on compaction' },
   { key: 'directSound', label: 'Direct sound (backup player)' },
 ]
 const TOGGLE_KEYS: readonly ToggleKey[] = TOGGLES.map(t => t.key)
@@ -609,6 +655,7 @@ export const register: Register = on => {
   // Compaction empties the window: back to the first tier until the next response.
   on('session.compact', async ($, e, next) => {
     const result = await next(e)
+    compactSound($)
     lastTokens = undefined
     await refresh($)
     return result
@@ -724,6 +771,9 @@ export const register: Register = on => {
             </Button>
             <Button key="test-ask" onPress={() => playClip($, 'ask', true)}>
               Alert
+            </Button>
+            <Button key="test-compact" onPress={() => playClip($, 'compact', true)}>
+              Shutdown
             </Button>
           </Box>
         </Box>

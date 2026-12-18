@@ -13,6 +13,8 @@ export type NetSettings = {
   alertSound: boolean
   /** Short chirps when you send and when Claude replies. */
   chatSounds: boolean
+  /** The core-shutdown sound when the session compacts. */
+  compactSound: boolean
   /** Play send/reply sounds from the mod itself (backup when theme sounds are silent). */
   directSound: boolean
   /** Show the status row above the message box. */
